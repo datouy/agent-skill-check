@@ -1,0 +1,49 @@
+name: Agent Skill Check
+description: Apply one policy to agent skill structure, safety, and optional sandbox behavior.
+inputs:
+  path:
+    description: Skill directory to test, or file/directory to scan.
+    required: false
+    default: "."
+  mode:
+    description: Use scan for static analysis or verify for the complete gate.
+    required: false
+    default: "scan"
+  allow-exec:
+    description: Allow verify to run declared tests inside Docker.
+    required: false
+    default: "false"
+  config:
+    description: Optional path to agent-skill-check.toml.
+    required: false
+    default: ""
+  format:
+    description: Output format, text or json.
+    required: false
+    default: "text"
+runs:
+  using: composite
+  steps:
+    - name: Install agent-skill-check
+      shell: bash
+      run: python -m pip install "${{ github.action_path }}"
+    - name: Run gate
+      shell: bash
+      env:
+        ASC_PATH: ${{ inputs.path }}
+        ASC_MODE: ${{ inputs.mode }}
+        ASC_ALLOW_EXEC: ${{ inputs.allow-exec }}
+        ASC_CONFIG: ${{ inputs.config }}
+        ASC_FORMAT: ${{ inputs.format }}
+      run: |
+        args=("$ASC_MODE" "$ASC_PATH" --format "$ASC_FORMAT")
+        if [[ -n "$ASC_CONFIG" ]]; then
+          args+=(--config "$ASC_CONFIG")
+        fi
+        if [[ "$ASC_ALLOW_EXEC" == "true" ]]; then
+          args+=(--allow-exec)
+        fi
+        agent-skill-check "${args[@]}"
+branding:
+  icon: shield
+  color: blue

@@ -1,0 +1,17 @@
+{
+  "name": "slow-skill",
+  "description": "timeout test",
+  "tests": [
+    {
+      "name": "should time out",
+      "type": "script",
+      "command": "python slow.py",
+      "expect": {
+        "exit": 0,
+        "stdout_contains": [
+          "done"
+        ]
+      }
+    }
+  ]
+}

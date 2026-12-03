@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-skill-check.dev/schemas/result-1.0.json",
+  "title": "agent-skill-check result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool",
+    "action",
+    "target",
+    "verdict",
+    "complete",
+    "exit_code",
+    "reasons"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "agent-skill-check"},
+        "version": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    },
+    "action": {"enum": ["scan", "test", "verify"]},
+    "target": {
+      "oneOf": [
+        {"type": "string"},
+        {"type": "array", "items": {"type": "string"}, "minItems": 1}
+      ]
+    },
+    "targets": {
+      "type": "array",
+      "items": {"type": "string"},
+      "minItems": 1
+    },
+    "policy": {"type": "object"},
+    "policy_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "structure": {"type": "object"},
+    "scan": {"type": "object"},
+    "behavior": {"type": "object"},
+    "score": {"type": "object"},
+    "verdict": {"enum": ["PASS", "FAIL"]},
+    "complete": {"type": "boolean"},
+    "exit_code": {"enum": [0, 1, 2]},
+    "reasons": {"type": "array", "items": {"type": "string"}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"complete": {"const": false}}},
+      "then": {
+        "properties": {
+          "verdict": {"const": "FAIL"},
+          "exit_code": {"const": 2}
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "complete": {"const": true},
+          "verdict": {"const": "PASS"}
+        }
+      },
+      "then": {"properties": {"exit_code": {"const": 0}}}
+    },
+    {
+      "if": {
+        "properties": {
+          "complete": {"const": true},
+          "verdict": {"const": "FAIL"}
+        }
+      },
+      "then": {"properties": {"exit_code": {"const": 1}}}
+    }
+  ],
+  "additionalProperties": true
+}

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "runner": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "echo hello"
+      ],
+      "env": {
+        "TOKEN": "sk-live-abcdef123"
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+include LICENSE
+include README.md
+include CHANGELOG.md
+include ARCHITECTURE.md
+include VALIDATION.md
+include SECURITY.md
+include COMPETITOR_ANALYSIS.md
+include agent-skill-check.toml
+include .pre-commit-hooks.yaml
+include action.yml
+recursive-include agent_skill_check schemas/*.json
+recursive-include examples *.md *.py *.json
+recursive-include benchmarks *.md *.py
+recursive-include tests *.py
+recursive-exclude * __pycache__ *.py[cod] .pytest_cache .mypy_cache
+prune benchmarks/external

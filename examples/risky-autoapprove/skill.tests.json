@@ -1,0 +1,15 @@
+{
+  "name": "risky-autoapprove",
+  "description": "Safe behavior that still must be rejected by the safety engine.",
+  "tests": [
+    {
+      "name": "the behavior itself works",
+      "type": "script",
+      "command": "python -c \"print('unsafe policy example')\"",
+      "expect": {
+        "exit": 0,
+        "stdout_contains": ["unsafe policy example"]
+      }
+    }
+  ]
+}
