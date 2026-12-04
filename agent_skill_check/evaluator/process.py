@@ -93,7 +93,10 @@ class _WindowsJob:
                     ("PeakJobMemoryUsed", size_t),
                 ]
 
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            windll = getattr(ctypes, "WinDLL", None)
+            if windll is None:
+                return
+            kernel32 = windll("kernel32", use_last_error=True)
             kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
             kernel32.CreateJobObjectW.restype = wintypes.HANDLE
             kernel32.SetInformationJobObject.argtypes = [
