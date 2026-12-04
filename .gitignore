@@ -10,6 +10,7 @@ venv/
 build/
 dist/
 work-*.json
+.atr-low.json
 benchmarks/external/*
 !benchmarks/external/.gitignore
 !benchmarks/external/README.md

@@ -1,6 +1,6 @@
-from .version import __version__
 from .config import LoadedPolicy, Policy, PolicyError, load_policy
 from .service import run_scan, run_scan_many, run_test, run_verify
+from .version import __version__
 
 __all__ = [
     "LoadedPolicy",

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import re
+from ipaddress import ip_address
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .finding import Finding, Severity
 
@@ -17,6 +19,29 @@ SHELL_BASES = {
 }
 
 SECRET_HINTS = ("KEY", "SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL")
+
+
+def _is_secure_or_local(url):
+    try:
+        parsed = urlsplit(url)
+        # Accessing port validates bracketed hosts, numeric ranges, and malformed
+        # authorities such as localhost:80.evil.example before hostname matching.
+        parsed.port
+        host = (parsed.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return False
+    if not parsed.netloc or not host:
+        return False
+    if parsed.scheme == "https" and host:
+        return True
+    if parsed.scheme != "http" or not host:
+        return False
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _line_of(text, needle):
@@ -45,12 +70,13 @@ def _add(findings, rule_id, severity, message, recommendation, text, needle, sni
             column=1,
             snippet=snippet,
             recommendation=recommendation,
+            fingerprint_text=snippet,
         )
     )
 
 
 def analyze(data, text, file_path=""):
-    findings = []
+    findings: list[Finding] = []
     if not isinstance(data, dict):
         return findings
 
@@ -84,11 +110,7 @@ def analyze(data, text, file_path=""):
             )
 
         url = str(cfg.get("url", "")).strip()
-        if url and not (
-            url.startswith("https://")
-            or url.startswith("http://localhost")
-            or url.startswith("http://127.")
-        ):
+        if url and not _is_secure_or_local(url):
             _add(
                 findings, "mcp-insecure-remote", Severity.MEDIUM,
                 f"MCP server '{name}' connects to a non-HTTPS or non-local remote URL.",

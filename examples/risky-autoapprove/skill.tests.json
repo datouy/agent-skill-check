@@ -1,6 +1,12 @@
 {
   "name": "risky-autoapprove",
   "description": "Safe behavior that still must be rejected by the safety engine.",
+  "capabilities": {
+    "network": false,
+    "file_write": false,
+    "subprocess": false,
+    "sensitive_files": false
+  },
   "tests": [
     {
       "name": "the behavior itself works",

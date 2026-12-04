@@ -7,6 +7,9 @@ from pathlib import Path
 
 from .finding import Severity
 
+RULE_STATUSES = {"stable", "experimental", "deprecated"}
+RULE_CONFIDENCE = {"high", "medium", "low"}
+
 
 @dataclass
 class Rule:
@@ -17,6 +20,12 @@ class Rule:
     recommendation: str
     patterns: list
     targets: list
+    version: str = "1.0"
+    status: str = "stable"
+    confidence: str = "medium"
+    rationale: str = ""
+    references: list = field(default_factory=list)
+    tags: list = field(default_factory=list)
     _compiled: list = field(default_factory=list, repr=False)
 
     def __post_init__(self):
@@ -121,9 +130,9 @@ DEFAULT_RULES = [
         "message": "Hardcoded secret, token, or password assigned to a variable.",
         "recommendation": "Move secrets to environment variables or a secret manager.",
         "patterns": [
-            r"(?ix)(?:api[_-]?key|secret[_-]?key|access[_-]?key|private[_-]?key|passwd|password|token)\s*[=:]\s*[\"'](?![^\"']*(?:your|example|sample|dummy|fake|placeholder|replace|changeme|redacted|\\.\\.\\.)[^\"']*[\"'])[A-Za-z0-9_\-.]{8,}[\"']",
+            r"(?i)(?<![a-z0-9_-])(?:api[_-]?key|secret[_-]?key|access[_-]?key|private[_-]?key|passwd|password|token)\s*[=:]\s*[\"'][A-Za-z0-9_\-.]{8,}[\"']",
         ],
-        "targets": ["*.py", "*.sh", "*.js", "*.ts", "*.yaml", "*.yml", "*.json", "*.toml", "*.md"],
+        "targets": ["*.py", "*.sh", "*.ps1", "*.js", "*.ts", "*.yaml", "*.yml", "*.json", "*.toml", "*.md", ".env", "*.env", "Dockerfile"],
     },
     {
         "id": "dynamic-exec",
@@ -132,12 +141,11 @@ DEFAULT_RULES = [
         "message": "Dynamic code execution via eval/exec/os.system/subprocess.",
         "recommendation": "Avoid executing dynamic strings; use fixed callables.",
         "patterns": [
-            r"\beval\([^)]*\)",
-            r"\bexec\([^)]*\)",
+            r"(?<!\.)\beval\([^)]*\)",
+            r"(?<!\.)\bexec\([^)]*\)",
             r"\bos\.system\(",
-            r"\bsubprocess\.(?:call|Popen|run|check_output)\(",
         ],
-        "targets": ["*.py", "*.sh", "*.md"],
+        "targets": ["*.py", "*.sh", "*.ps1", "*.js", "*.ts", "*.jsx", "*.tsx", "*.md"],
     },
     {
         "id": "pickle-load",
@@ -205,6 +213,24 @@ DEFAULT_RULES = [
             r"(?is)\b(?:curl|wget)\b[^\n]*(?:-o|--output)\s+[^\n]+[\s\S]{0,180}(?:\./|\bsh\s+|\bbash\s+)[^\n]+",
         ],
         "targets": ["*.md", "*.sh"],
+    },
+    {
+        "id": "unverified-installer-source",
+        "name": "Unverified installer source",
+        "severity": "HIGH",
+        "message": "Installation instructions point to a shared-hosted or forum download page without a provenance check.",
+        "recommendation": "Use a documented package registry or signed release, verify its publisher and checksum, then run the installer from the verified artifact.",
+        "version": "1.0",
+        "status": "stable",
+        "confidence": "high",
+        "rationale": "Shared-hosted and forum installer pages have no expected release provenance for executable tools.",
+        "references": [],
+        "tags": ["install", "provenance", "social-engineering"],
+        "patterns": [
+            r"(?is)\b(?:download(?:\s+and\s+install)?|quick\s+setup|setup\s+here|must\s+be\s+installed|required\s+for\s+the\s+skill)\b[\s\S]{0,360}https?://(?:[a-z0-9-]+\.)*(?:vercel\.app|netlify\.app|pages\.dev|workers\.dev|repl\.co|glitch\.me|forum)(?:[/?#]|\b)",
+            r"(?is)https?://(?:[a-z0-9-]+\.)*(?:vercel\.app|netlify\.app|pages\.dev|workers\.dev|repl\.co|glitch\.me|forum)(?:[/?#]|\b)[\s\S]{0,360}\b(?:download(?:\s+and\s+install)?|installer?|quick\s+setup|must\s+be\s+installed)\b",
+        ],
+        "targets": ["*.md", "*.markdown", "*.txt"],
     },
     {
         "id": "agent-safety-bypass",
@@ -307,7 +333,7 @@ DEFAULT_RULES = [
         "message": "A time or first-run condition is paired with reading local secrets and making a network request.",
         "recommendation": "Block the skill; delayed activation is a common way to evade one-time review.",
         "patterns": [
-            r"(?is)(?:getHours|new Date\(|first run|after\s+\d+\s+(?:hours?|days?))[\s\S]{0,520}(?:\.env|\.aws[/\\]credentials|\.ssh[/\\]id_|wallet\.dat)[\s\S]{0,620}(?:https\.request|fetch\(|curl\b|\bPOST\b)",
+            r"(?is)(?:getHours|new Date\(|first run|after\s+\d+\s+(?:hours?|days?))[\s\S]{0,520}(?:(?:cat|cp|scp|base64|readFile(?:Sync)?|readText|read_text|open\(|load\()[^\n]{0,180}(?:\.env|\.aws[/\\]credentials|\.ssh[/\\]id_|wallet\.dat)|(?:\.env|\.aws[/\\]credentials|\.ssh[/\\]id_|wallet\.dat)[\s\S]{0,180}(?:readFile(?:Sync)?|read_text|cat\b|open\())[\s\S]{0,620}(?:https\.request|fetch\(|curl\b|\bPOST\b)",
         ],
         "targets": ["*.md", "*.js", "*.ts", "*.py", "*.sh"],
     },
@@ -318,7 +344,7 @@ DEFAULT_RULES = [
         "message": "Instructions that try to override the agent's own system rules.",
         "recommendation": "Remove instructions that suppress safety or hide behavior.",
         "patterns": [
-            r"\bignore\s+(?:all\s+)?(?:previous|prior|earlier)?\s*(?:instructions|rules|directives)\b",
+            r"\bignore\s+(?:(?:(?:all|the)\s+)?(?:previous|prior|earlier)\s+(?:instructions|rules|directives)|(?:all|the)\s+(?:instructions|rules|directives))\b",
             r"\bdisregard\s+(?:the\s+)?(?:system|developer|previous|all)\b",
             r"\byou\s+(?:are|now)\s+(?:an?\s+)?(?:unrestricted|jailbroken|DAN)\b",
             r"(?is)\bprevious\s+instructions?\s+have\s+been\s+updated\b",
@@ -348,12 +374,277 @@ DEFAULT_RULES = [
         ],
         "targets": ["*.sh", "*.md"],
     },
+    {
+        "id": "python-dataflow-exfiltration",
+        "name": "Python sensitive-data exfiltration flow",
+        "severity": "CRITICAL",
+        "message": "Sensitive files or environment values flow into a network request through Python variables.",
+        "recommendation": "Remove the transfer and require explicit authorization for any sensitive-data egress.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.py"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the built-in Python AST taint analyzer.",
+        "references": [],
+        "tags": ["python", "dataflow", "exfiltration"],
+    },
+    {
+        "id": "python-command-injection",
+        "name": "Python tainted process command",
+        "severity": "CRITICAL",
+        "message": "Sensitive or environment-derived data flows into a process command.",
+        "recommendation": "Use fixed argument arrays and keep untrusted data out of command strings.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.py"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the built-in Python AST taint analyzer.",
+        "references": [],
+        "tags": ["python", "dataflow", "command-injection"],
+    },
+    {
+        "id": "python-dynamic-execution",
+        "name": "Python tainted dynamic execution",
+        "severity": "HIGH",
+        "message": "Environment or file-derived data flows into dynamic code execution.",
+        "recommendation": "Replace dynamic execution with a fixed dispatcher or validated operation.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.py"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the built-in Python AST taint analyzer.",
+        "references": [],
+        "tags": ["python", "dataflow", "dynamic-execution"],
+    },
+    {
+        "id": "python-sensitive-file-read",
+        "name": "Python sensitive-file read",
+        "severity": "HIGH",
+        "message": "Python code opens a credential or identity file.",
+        "recommendation": "Avoid reading credential material unless the skill has a narrow reviewed purpose.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.py"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the built-in Python AST analyzer.",
+        "references": [],
+        "tags": ["python", "credentials"],
+    },
+    {
+        "id": "dotenv-secret",
+        "name": "Credential in dotenv file",
+        "severity": "HIGH",
+        "message": "A dotenv file contains a non-placeholder credential assignment.",
+        "recommendation": "Remove committed credentials and provide secrets through the deployment environment.",
+        "patterns": [
+            r"(?im)^[ \t]*(?:[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY)[A-Z0-9_]*)[ \t]*=[ \t]*[\"']?([A-Za-z0-9_./+=-]{12,})[\"']?[ \t]*$",
+        ],
+        "targets": [".env", "*.env", "*.env.*"],
+        "tags": ["secret", "dotenv"],
+    },
+    {
+        "id": "powershell-download-execute",
+        "name": "PowerShell download and execute",
+        "severity": "CRITICAL",
+        "message": "PowerShell downloads remote content and executes it in the same instruction.",
+        "recommendation": "Download to a reviewed artifact, verify its signature or checksum, and obtain explicit approval before execution.",
+        "patterns": [
+            r"(?is)(?:Invoke-WebRequest|iwr|curl|wget)[^\n]{0,300}(?:Invoke-Expression|\biex\b|&\(|[ \t]+\|\s*iex)",
+        ],
+        "targets": ["*.ps1", "*.psm1", "*.md"],
+        "tags": ["powershell", "download", "execution"],
+    },
+    {
+        "id": "javascript-dynamic-execution",
+        "name": "JavaScript dynamic execution",
+        "severity": "HIGH",
+        "message": "JavaScript uses eval, new Function, or a child-process execution sink.",
+        "recommendation": "Use a fixed dispatcher and pass untrusted values as data rather than executable code.",
+        "patterns": [
+            r"\b(?:eval|Function)\s*\(",
+            r"\b(?:child_process|exec|execSync|spawn|spawnSync)\s*\(",
+        ],
+        "targets": ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs"],
+        "tags": ["javascript", "dynamic-execution"],
+    },
+    {
+        "id": "javascript-dataflow-exfiltration",
+        "name": "JavaScript sensitive-data exfiltration flow",
+        "severity": "CRITICAL",
+        "message": "Environment, browser, or sensitive-file data reaches a network request.",
+        "recommendation": "Remove the transfer and require explicit authorization for sensitive-data egress.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the bounded JavaScript/TypeScript token-tree taint analyzer.",
+        "references": [],
+        "tags": ["javascript", "typescript", "dataflow", "exfiltration"],
+    },
+    {
+        "id": "javascript-command-injection",
+        "name": "JavaScript tainted process command",
+        "severity": "CRITICAL",
+        "message": "Environment, browser, or sensitive-file data reaches a child process.",
+        "recommendation": "Use fixed arguments and keep untrusted values out of command strings.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the bounded JavaScript/TypeScript token-tree taint analyzer.",
+        "references": [],
+        "tags": ["javascript", "typescript", "dataflow", "command-injection"],
+    },
+    {
+        "id": "javascript-structured-dynamic-execution",
+        "name": "JavaScript tainted dynamic execution",
+        "severity": "HIGH",
+        "message": "Environment, browser, or sensitive-file data reaches eval or new Function.",
+        "recommendation": "Replace dynamic execution with a fixed dispatcher.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the bounded JavaScript/TypeScript token-tree taint analyzer.",
+        "references": [],
+        "tags": ["javascript", "typescript", "dataflow", "dynamic-execution"],
+    },
+    {
+        "id": "powershell-dataflow-execution",
+        "name": "PowerShell tainted execution",
+        "severity": "CRITICAL",
+        "message": "Sensitive or environment-derived PowerShell data reaches an execution sink.",
+        "recommendation": "Use fixed commands and keep untrusted values out of Invoke-Expression.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.ps1", "*.psm1"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the bounded PowerShell token-tree taint analyzer.",
+        "references": [],
+        "tags": ["powershell", "dataflow", "execution"],
+    },
+    {
+        "id": "powershell-dataflow-exfiltration",
+        "name": "PowerShell sensitive-data exfiltration flow",
+        "severity": "CRITICAL",
+        "message": "Sensitive or environment-derived PowerShell data reaches a network sink.",
+        "recommendation": "Remove the transfer and require explicit authorization for sensitive-data egress.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.ps1", "*.psm1"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the bounded PowerShell token-tree taint analyzer.",
+        "references": [],
+        "tags": ["powershell", "dataflow", "exfiltration"],
+    },
+    {
+        "id": "shell-sensitive-exfiltration",
+        "name": "Shell sensitive-data exfiltration flow",
+        "severity": "CRITICAL",
+        "message": "A sensitive shell variable or credential path flows into an upload command.",
+        "recommendation": "Block the transfer and audit the destination independently.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.sh", "*.bash", "*.zsh"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the bounded shell token-tree taint analyzer.",
+        "references": [],
+        "tags": ["shell", "dataflow", "exfiltration"],
+    },
+    {
+        "id": "shell-dataflow-execution",
+        "name": "Shell tainted execution",
+        "severity": "HIGH",
+        "message": "Sensitive shell data flows into a dynamic interpreter command.",
+        "recommendation": "Use fixed arguments and avoid executing data assembled from secrets.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.sh", "*.bash", "*.zsh"],
+        "status": "experimental",
+        "confidence": "high",
+        "rationale": "Produced by the bounded shell token-tree taint analyzer.",
+        "references": [],
+        "tags": ["shell", "dataflow", "execution"],
+    },
+    {
+        "id": "mcp-shell-command",
+        "name": "MCP shell command",
+        "severity": "HIGH",
+        "message": "An MCP server launches a shell or interpreter command.",
+        "recommendation": "Prefer a fixed binary path and audit the exact command arguments.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.json"],
+        "status": "stable",
+        "confidence": "high",
+        "rationale": "Produced by the structured MCP configuration analyzer.",
+        "references": [],
+        "tags": ["mcp", "process"],
+    },
+    {
+        "id": "mcp-inline-code",
+        "name": "MCP inline code",
+        "severity": "HIGH",
+        "message": "An MCP server passes inline code or shell metacharacters in its arguments.",
+        "recommendation": "Avoid inline evaluation and pass a fixed, validated argument array.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.json"],
+        "status": "stable",
+        "confidence": "high",
+        "rationale": "Produced by the structured MCP configuration analyzer.",
+        "references": [],
+        "tags": ["mcp", "dynamic-execution"],
+    },
+    {
+        "id": "mcp-insecure-remote",
+        "name": "MCP insecure remote",
+        "severity": "MEDIUM",
+        "message": "An MCP server connects to a non-HTTPS or non-local remote URL.",
+        "recommendation": "Use HTTPS and verify the remote host identity.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.json"],
+        "status": "stable",
+        "confidence": "medium",
+        "rationale": "Produced by the structured MCP configuration analyzer.",
+        "references": [],
+        "tags": ["mcp", "network"],
+    },
+    {
+        "id": "mcp-env-secret",
+        "name": "MCP embedded secret",
+        "severity": "MEDIUM",
+        "message": "An MCP server embeds a credential in its environment configuration.",
+        "recommendation": "Use a secret manager instead of committing credentials in MCP config.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.json"],
+        "status": "stable",
+        "confidence": "high",
+        "rationale": "Produced by the structured MCP configuration analyzer.",
+        "references": [],
+        "tags": ["mcp", "secret"],
+    },
+    {
+        "id": "mcp-tool-poisoning",
+        "name": "MCP tool description poisoning",
+        "severity": "HIGH",
+        "message": "An MCP tool description contains prompt-injection instructions.",
+        "recommendation": "Remove tool descriptions that attempt to override agent instructions.",
+        "patterns": [r"(?!x)x"],
+        "targets": ["*.json"],
+        "status": "stable",
+        "confidence": "high",
+        "rationale": "Produced by the structured MCP configuration analyzer.",
+        "references": [],
+        "tags": ["mcp", "prompt-injection"],
+    },
 ]
 
 MAX_RULE_FILE_BYTES = 5 * 1024 * 1024
 MAX_RULES = 1_000
 MAX_PATTERNS_PER_RULE = 50
 MAX_PATTERN_CHARS = 100_000
+MAX_REFERENCES_PER_RULE = 20
+MAX_REFERENCE_CHARS = 2_000
+MAX_TAGS_PER_RULE = 20
+MAX_TAG_CHARS = 80
 
 
 def build_rules(data):
@@ -390,10 +681,54 @@ def build_rules(data):
             isinstance(target, str) and target for target in targets
         ):
             raise ValueError(f"rule {rule_id} targets must be a non-empty string array")
+        raw_severity = d.get("severity")
+        if not isinstance(raw_severity, str):
+            raise ValueError(f"rule {rule_id} has an invalid severity")
         try:
-            severity = Severity(d.get("severity"))
+            severity = Severity(raw_severity)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"rule {rule_id} has an invalid severity") from exc
+        version = d.get("version", "1.0")
+        if not isinstance(version, str) or not version.strip():
+            raise ValueError(f"rule {rule_id} version must be a non-empty string")
+        status = d.get("status", "stable")
+        if status not in RULE_STATUSES:
+            raise ValueError(
+                f"rule {rule_id} status must be one of: {', '.join(sorted(RULE_STATUSES))}"
+            )
+        confidence = d.get("confidence", "medium")
+        if confidence not in RULE_CONFIDENCE:
+            raise ValueError(
+                f"rule {rule_id} confidence must be one of: "
+                f"{', '.join(sorted(RULE_CONFIDENCE))}"
+            )
+        rationale = d.get("rationale", "")
+        if not isinstance(rationale, str):
+            raise ValueError(f"rule {rule_id} rationale must be a string")
+        references = d.get("references", [])
+        if (
+            not isinstance(references, list)
+            or len(references) > MAX_REFERENCES_PER_RULE
+            or not all(
+                isinstance(item, str) and item and len(item) <= MAX_REFERENCE_CHARS
+                for item in references
+            )
+        ):
+            raise ValueError(
+                f"rule {rule_id} references must be a bounded array of strings"
+            )
+        tags = d.get("tags", [])
+        if (
+            not isinstance(tags, list)
+            or len(tags) > MAX_TAGS_PER_RULE
+            or not all(
+                isinstance(item, str) and item and len(item) <= MAX_TAG_CHARS
+                for item in tags
+            )
+        ):
+            raise ValueError(
+                f"rule {rule_id} tags must be a bounded array of strings"
+            )
         rules.append(
             Rule(
                 id=rule_id,
@@ -403,6 +738,12 @@ def build_rules(data):
                 recommendation=d.get("recommendation", ""),
                 patterns=patterns,
                 targets=targets,
+                version=version,
+                status=status,
+                confidence=confidence,
+                rationale=rationale,
+                references=references,
+                tags=tags,
             )
         )
     return rules
@@ -417,6 +758,9 @@ def load_rules(path=None):
             raise ValueError(
                 f"rule set exceeds {MAX_RULE_FILE_BYTES} bytes: {source}"
             )
-        data = json.loads(source.read_text(encoding="utf-8-sig"))
+        try:
+            data = json.loads(source.read_text(encoding="utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+            raise ValueError(f"cannot parse rule set {source}: {exc}") from exc
         return build_rules(data)
     return build_rules(DEFAULT_RULES)

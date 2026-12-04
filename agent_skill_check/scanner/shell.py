@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 from dataclasses import dataclass
 
@@ -23,6 +24,11 @@ _UPLOAD_FLAGS = {
     "-d", "--data", "--data-raw", "--data-binary", "--upload-file", "-t", "-T",
     "--post-data", "--post-file", "--body-file",
 }
+_SENSITIVE_RE = re.compile(
+    r"(?i)(?:\.env(?:\.|$)|\.ssh[/\\]|\.aws[/\\]|credentials?|"
+    r"id_(?:rsa|dsa|ed25519)|\.npmrc|\.pypirc|wallet\.dat|auth-profiles\.json)"
+)
+_SECRET_NAME_RE = re.compile(r"(?i)(?:token|secret|passwd|password|api[_-]?key|credential)")
 
 
 def _command_name(tokens):
@@ -55,7 +61,7 @@ def _tokenize(line):
 def _segments(tokens):
     segments = []
     separators = []
-    current = []
+    current: list[str] = []
     for token in tokens:
         if token in _SEPARATORS:
             if current:
@@ -80,14 +86,34 @@ def _has_upload(args):
 def analyze_shell(text):
     """Return deterministic shell-chain signals without executing any input."""
     signals = []
+    tainted_vars: set[str] = set()
     for line_no, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
             continue
+        assignment = re.match(
+            r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", line
+        )
+        if assignment:
+            name, value = assignment.groups()
+            source = bool(_SENSITIVE_RE.search(value)) or bool(_SECRET_NAME_RE.search(name))
+            source = source or any(
+                re.search(rf"\$\{{?\}}?{re.escape(item)}\b|\${re.escape(item)}\b", value)
+                for item in tainted_vars
+            )
+            if source:
+                tainted_vars.add(name)
+            else:
+                tainted_vars.discard(name)
         try:
             tokens = _tokenize(line)
         except ValueError:
             continue
         segments, separators = _segments(tokens)
+        tainted_refs = {
+            item for item in tainted_vars
+            if re.search(rf"\$\{{?{re.escape(item)}\}}?\b", line)
+        }
+        sensitive_flow = bool(tainted_refs) or bool(_SENSITIVE_RE.search(line))
         for token, left_index in separators:
             if token != "|" or left_index + 1 >= len(segments):
                 continue
@@ -101,9 +127,25 @@ def analyze_shell(text):
             if (left_name in _DATA_SOURCES and right_name in _DOWNLOADERS
                     and _has_upload(segments[left_index + 1])):
                 signals.append(ShellSignal("data-exfiltration", line_no, 1, line.strip()[:120]))
+            if sensitive_flow and right_name in _INTERPRETERS:
+                right_args = [arg.lower() for arg in segments[left_index + 1][1:]]
+                if "-c" in right_args or right_name in _SHELLS:
+                    signals.append(ShellSignal(
+                        "shell-dataflow-execution", line_no, 1, line.strip()[:120]
+                    ))
 
         for segment in segments:
             name, args = _command_name(segment)
+            if name in _DOWNLOADERS and sensitive_flow and _has_upload(args):
+                signals.append(ShellSignal(
+                    "shell-sensitive-exfiltration", line_no, 1, line.strip()[:120]
+                ))
+            if name in _INTERPRETERS and sensitive_flow and any(
+                arg.lower() == "-c" for arg in args
+            ):
+                signals.append(ShellSignal(
+                    "shell-dataflow-execution", line_no, 1, line.strip()[:120]
+                ))
             if name != "rm":
                 continue
             flags = "".join(arg[1:] for arg in args if arg.startswith("-") and not arg.startswith("--"))

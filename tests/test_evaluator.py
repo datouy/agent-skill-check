@@ -1,6 +1,6 @@
-import unittest
 import json
 import tempfile
+import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -54,8 +54,60 @@ class TestFrontmatter(unittest.TestCase):
 class TestChecks(unittest.TestCase):
     def test_structure_hello(self):
         r = check_structure(ROOT / "examples" / "hello-skill")
-        self.assertEqual(len(r), 6)
+        self.assertEqual(len(r), 7)
         self.assertTrue(all(ok for _, ok in r))
+
+    def test_structure_accepts_existing_local_resource(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "scripts").mkdir()
+            (root / "scripts" / "run.py").write_text("print('ok')\n", encoding="utf-8")
+            (root / "SKILL.md").write_text(
+                "---\nname: demo\ndescription: A sufficiently detailed description.\n---\n"
+                "```bash\npython scripts/run.py\n```\n"
+                "[Runner](scripts/run.py)\n",
+                encoding="utf-8",
+            )
+            result = dict(check_structure(root))
+        self.assertTrue(result["Referenced local resources exist and stay inside the skill"])
+
+    def test_structure_accepts_local_resources_with_spaces(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "guide with spaces.md").write_text("guide\n", encoding="utf-8")
+            (root / "image with spaces.png").write_bytes(b"png")
+            (root / "SKILL.md").write_text(
+                "---\nname: demo\ndescription: A sufficiently detailed description.\n---\n"
+                "```text\nexample\n```\n"
+                "[Guide](<guide with spaces.md>)\n"
+                '<img src="image with spaces.png">\n',
+                encoding="utf-8",
+            )
+            result = dict(check_structure(root))
+        self.assertTrue(result["Referenced local resources exist and stay inside the skill"])
+
+    def test_structure_rejects_missing_or_escaping_resource(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "SKILL.md").write_text(
+                "---\nname: demo\ndescription: A sufficiently detailed description.\n---\n"
+                "```bash\necho demo\n```\n"
+                "[Missing](scripts/missing.py)\n",
+                encoding="utf-8",
+            )
+            missing = dict(check_structure(root))
+            (root / "SKILL.md").write_text(
+                "---\nname: demo\ndescription: A sufficiently detailed description.\n---\n"
+                "```bash\necho demo\n```\n"
+                "[Escape](../outside.txt)\n",
+                encoding="utf-8",
+            )
+            escaping = dict(check_structure(root))
+        self.assertFalse(missing["Referenced local resources exist and stay inside the skill"])
+        self.assertFalse(escaping["Referenced local resources exist and stay inside the skill"])
 
     def test_structure_rejects_weak_description(self):
         import tempfile
@@ -67,6 +119,7 @@ class TestChecks(unittest.TestCase):
 
     def test_structure_rejects_oversized_skill_md(self):
         import tempfile
+
         from agent_skill_check.evaluator.checks import MAX_SKILL_MD_BYTES
 
         with tempfile.TemporaryDirectory() as d:
@@ -100,6 +153,16 @@ class TestManifest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             Path(d, "skill.tests.json").write_text("[]", encoding="utf-8")
             with self.assertRaises(ValueError):
+                load_manifest(d)
+
+    def test_rejects_deeply_nested_json(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "skill.tests.json").write_text(
+                "[" * 3000 + "]" * 3000,
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "nesting exceeds"):
                 load_manifest(d)
 
     def test_rejects_script_without_command(self):
@@ -162,6 +225,30 @@ class TestManifest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_manifest(d)
 
+    def test_validates_capabilities(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "skill.tests.json"
+            path.write_text(
+                json.dumps({
+                    "capabilities": {
+                        "network": False,
+                        "file_write": True,
+                        "subprocess": False,
+                        "sensitive_files": False,
+                    },
+                    "tests": [],
+                }),
+                encoding="utf-8",
+            )
+            manifest = load_manifest(d)
+            self.assertFalse(manifest["capabilities"]["network"])
+            path.write_text(
+                '{"capabilities":{"network":"no"},"tests":[]}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                load_manifest(d)
+
 
 class TestRun(unittest.TestCase):
     def test_script_pass(self):
@@ -177,6 +264,30 @@ class TestRun(unittest.TestCase):
         manifest = {"tests": [{"name": "t", "type": "script", "command": "echo hi"}]}
         results = run_tests(ROOT, manifest, allow_exec=False)
         self.assertTrue(results[0].get("skipped"))
+
+    def test_declared_network_requires_allowlist(self):
+        manifest = {
+            "capabilities": {"network": True},
+            "tests": [{"name": "network", "type": "script", "command": "echo ok"}],
+        }
+        results = run_tests(ROOT, manifest, allow_exec=True, sandbox="tempdir")
+        self.assertTrue(results[0]["skipped"])
+        self.assertIn("network_allowlist", results[0]["reason"])
+
+    def test_declared_network_with_allowlist_requires_docker(self):
+        manifest = {
+            "capabilities": {"network": True},
+            "tests": [{"name": "network", "type": "script", "command": "echo ok"}],
+        }
+        results = run_tests(
+            ROOT,
+            manifest,
+            allow_exec=True,
+            sandbox="tempdir",
+            network_allowlist=("api.example.com",),
+        )
+        self.assertTrue(results[0]["skipped"])
+        self.assertIn("Docker egress proxy", results[0]["reason"])
 
     def test_skipped_behavior_tests_fail_closed(self):
         out = StringIO()

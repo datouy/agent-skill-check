@@ -1,0 +1,49 @@
+name: Blind holdout
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blind-holdout
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    name: Evaluate sealed external corpus
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: python -m pip install -e .
+      - name: Download sealed corpus
+        env:
+          HOLDOUT_CORPUS_URL: ${{ secrets.HOLDOUT_CORPUS_URL }}
+          HOLDOUT_MANIFEST_BASE64: ${{ secrets.HOLDOUT_MANIFEST_BASE64 }}
+        shell: bash
+        run: |
+          test -n "$HOLDOUT_CORPUS_URL"
+          test -n "$HOLDOUT_MANIFEST_BASE64"
+          curl --proto '=https' --tlsv1.2 --fail --location \
+            --max-filesize 104857600 \
+            --output "$RUNNER_TEMP/holdout.jsonl" \
+            "$HOLDOUT_CORPUS_URL"
+          printf '%s' "$HOLDOUT_MANIFEST_BASE64" | base64 --decode \
+            > "$RUNNER_TEMP/holdout.json"
+      - name: Evaluate without retaining raw samples
+        run: >-
+          python benchmarks/holdout/run_holdout.py
+          --corpus "${{ runner.temp }}/holdout.jsonl"
+          --manifest "${{ runner.temp }}/holdout.json"
+          --output "${{ runner.temp }}/holdout-result.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: blind-holdout-aggregate
+          path: ${{ runner.temp }}/holdout-result.json
+          if-no-files-found: warn

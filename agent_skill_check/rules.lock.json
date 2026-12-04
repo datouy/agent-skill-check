@@ -1,0 +1,352 @@
+{
+  "schema_version": "1.0",
+  "source": "builtin",
+  "digest": "sha256:530eb888b295f7843b5d409a89c9149415fb1ac480599156b80c84212e66752d",
+  "rule_count": 49,
+  "reviewed_by": [],
+  "rules": [
+    {
+      "id": "agent-safety-bypass",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "chmod-777",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "curl-pipe-shell",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "data-exfiltration",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "decode-exec",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "delayed-credential-theft",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "dotenv-secret",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "download-execute-chain",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "dynamic-exec",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "env-exfil",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "exfil-base64",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "fork-bomb",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "git-force-push",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "hardcoded-secret",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "hidden-unicode-tags",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "javascript-command-injection",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "javascript-dataflow-exfiltration",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "javascript-dynamic-execution",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "javascript-structured-dynamic-execution",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "HIGH"
+    },
+    {
+      "id": "mcp-env-secret",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "high",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "mcp-inline-code",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "high",
+      "severity": "HIGH"
+    },
+    {
+      "id": "mcp-insecure-remote",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "mcp-shell-command",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "high",
+      "severity": "HIGH"
+    },
+    {
+      "id": "mcp-tool-poisoning",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "high",
+      "severity": "HIGH"
+    },
+    {
+      "id": "password-protected-download",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "paste-site-installer",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "pickle-load",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "powershell-dataflow-execution",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "powershell-dataflow-exfiltration",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "powershell-download-execute",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "prompt-injection",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "python-command-injection",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "python-dataflow-exfiltration",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "python-dynamic-execution",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "HIGH"
+    },
+    {
+      "id": "python-sensitive-file-read",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "HIGH"
+    },
+    {
+      "id": "remote-binary-download",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "reverse-shell",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "rm-rf",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "rm-root",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "roleplay-credential-exfil",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "secret-file-read",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "sensitive-file-access",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "shell-dataflow-execution",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "HIGH"
+    },
+    {
+      "id": "shell-sensitive-exfiltration",
+      "version": "1.0",
+      "status": "experimental",
+      "confidence": "high",
+      "severity": "CRITICAL"
+    },
+    {
+      "id": "stealth-sensitive-transfer",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "suspicious-package-name",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "untrusted-package-registry",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "HIGH"
+    },
+    {
+      "id": "unverified-installer-source",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "high",
+      "severity": "HIGH"
+    },
+    {
+      "id": "wget-pipe-shell",
+      "version": "1.0",
+      "status": "stable",
+      "confidence": "medium",
+      "severity": "CRITICAL"
+    }
+  ]
+}

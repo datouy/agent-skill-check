@@ -36,6 +36,40 @@ class TestPolicyDiscovery(unittest.TestCase):
             with self.assertRaises(PolicyError):
                 load_policy(d, Path(d) / "missing.toml")
 
+    def test_skill_cannot_supply_its_own_trusted_policy(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            skill = root / "skills" / "demo"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("safe\n", encoding="utf-8")
+            policy = skill / CONFIG_NAME
+            policy.write_text('[policy]\nfail_on = "CRITICAL"\n', encoding="utf-8")
+
+            loaded = load_policy(skill)
+            with self.assertRaisesRegex(PolicyError, "untrusted Skill"):
+                load_policy(skill, policy)
+            explicit = load_policy(skill, policy, allow_local_policy=True)
+            discovered = load_policy(skill, allow_local_policy=True)
+
+        self.assertIsNone(loaded.source)
+        self.assertEqual(loaded.source_trust, "builtin")
+        self.assertEqual(explicit.policy.fail_on, "CRITICAL")
+        self.assertEqual(explicit.source_trust, "local-development")
+        self.assertEqual(discovered.source, policy.resolve())
+        self.assertEqual(discovered.source_trust, "local-development")
+
+    def test_workspace_policy_above_skill_is_trusted(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            skill = root / "skills" / "demo"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("safe\n", encoding="utf-8")
+            policy = root / CONFIG_NAME
+            policy.write_text('[policy]\nfail_on = "LOW"\n', encoding="utf-8")
+            loaded = load_policy(skill)
+        self.assertEqual(loaded.source, policy.resolve())
+        self.assertEqual(loaded.source_trust, "external")
+
 
 class TestPolicyValidation(unittest.TestCase):
     def _load(self, text):
@@ -62,6 +96,7 @@ ignore = ["rm-rf", "rm-rf"]
 backend = "docker"
 timeout_seconds = 5
 docker_image = "example.invalid/scanner@sha256:deadbeef"
+network_allowlist = ["API.Example.COM", "api.example.com"]
 """
         )
         self.assertEqual(policy.pass_score, 75.5)
@@ -73,6 +108,7 @@ docker_image = "example.invalid/scanner@sha256:deadbeef"
         self.assertEqual(policy.ignore, ("rm-rf",))
         self.assertEqual(policy.sandbox, "docker")
         self.assertEqual(policy.timeout_seconds, 5)
+        self.assertEqual(policy.network_allowlist, ("api.example.com",))
 
     def test_unknown_keys_are_rejected(self):
         for text in (
@@ -91,7 +127,53 @@ docker_image = "example.invalid/scanner@sha256:deadbeef"
             "[scan]\nmax_files = 1.5\n",
             "[scan]\nignore = \"rm-rf\"\n",
             "[sandbox]\ntimeout_seconds = true\n",
+            "[sandbox]\nnetwork_allowlist = \"api.example.com\"\n",
+            "[sandbox]\nnetwork_allowlist = [\"https://api.example.com\"]\n",
         ):
+            with self.subTest(text=text), self.assertRaises(PolicyError):
+                self._load(text)
+
+    def test_scoped_exceptions_are_parsed(self):
+        policy = self._load(
+            """
+[[scan.exceptions]]
+rule = "hardcoded-secret"
+owner = "security-team"
+reason = "Published fixture contains a deliberately fake token."
+expires = "2099-12-31"
+path = "examples/*.py"
+fingerprint = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"""
+        )
+        self.assertEqual(len(policy.exceptions), 1)
+        self.assertEqual(policy.exceptions[0].owner, "security-team")
+
+    def test_invalid_exceptions_fail_closed(self):
+        fixtures = (
+            """
+[[scan.exceptions]]
+rule = "hardcoded-secret"
+owner = "security-team"
+reason = "Missing scope and expiry."
+""",
+            """
+[[scan.exceptions]]
+rule = "hardcoded-secret"
+owner = "security-team"
+reason = "Absolute paths are not allowed."
+expires = "2099-12-31"
+path = "/SKILL.md"
+""",
+            """
+[[scan.exceptions]]
+rule = "hardcoded-secret"
+owner = "security-team"
+reason = "A malformed fingerprint is not allowed."
+expires = "2099-12-31"
+fingerprint = "deadbeef"
+""",
+        )
+        for text in fixtures:
             with self.subTest(text=text), self.assertRaises(PolicyError):
                 self._load(text)
 
@@ -106,6 +188,10 @@ docker_image = "example.invalid/scanner@sha256:deadbeef"
         ):
             with self.subTest(text=text), self.assertRaises(PolicyError):
                 self._load(text)
+
+    def test_deeply_nested_policy_fails_closed(self):
+        with self.assertRaisesRegex(PolicyError, "cannot load policy"):
+            self._load("value = " + "[" * 3000 + "]" * 3000 + "\n")
 
 
 if __name__ == "__main__":

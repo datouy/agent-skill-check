@@ -1,15 +1,15 @@
 # Validation
 
-Last verified: 2026-12-03, Asia/Shanghai.
+Last verified: 2026-12-04, Asia/Shanghai.
 
-This file records evidence for the unified `0.1.0` source tree. It describes
+This file records evidence for the unified `0.2.0` source tree. It describes
 observed local behavior; it is not a proof that every malicious skill is found
 or that Docker is a virtual-machine-grade isolation boundary.
 
 ## Environment
 
 - Windows 10 Pro 10.0.19045
-- Docker client and server 29.9.3
+- Docker client and daemon 29.9.3; the local daemon was reachable during this run
 - Python 3.13.8
 - Python 3.11 from `py -3.11`
 - Default image: `python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`
@@ -24,18 +24,53 @@ Command:
 python -m unittest discover -s tests -v
 ```
 
-Observed result: 104 tests run, all passed, 3 skipped. The skipped cases create
+Observed result: 235 tests run, 232 passed, 3 skipped. The skipped cases create
 symbolic links, which this non-elevated Windows session is not permitted to do.
-The equivalent tests are enabled on the Linux CI path.
+The Docker daemon cases were executed rather than skipped.
+
+The same suite was also run with `py -3.11 -m unittest discover -s tests -q`:
+235 tests run, 232 passed, 3 skipped.
 
 The suite includes:
 
 - scanner rules, benign regression, malicious fixtures, MCP JSON parsing, and
-  common obfuscation transforms;
+  common obfuscation transforms, including custom-rule and ignore filtering for
+  structured MCP and Python AST findings;
+- Python AST data-flow detection for environment/sensitive-file exfiltration,
+  command injection, and dynamic execution;
+- complete file coverage, unsupported-input failure, inert-asset accounting, and
+  one shared finding limit across regex, AST, shell, decoded, and structured MCP
+  results, with truncation failure;
+- cross-paragraph installer instruction relationships and context-aware severity;
 - file-count and file-size failure semantics;
 - strict UTF-8 input handling, malformed MCP JSON failure, and secret redaction;
 - strict policy discovery, key, type, and range validation;
+- deeply nested policy TOML, test manifest JSON, custom rule JSON, and audit
+  records fail closed without leaking parser recursion errors;
+- stable finding fingerprints, scoped exceptions, expiry, and unknown-rule failure;
+- text, JSON, and SARIF rendering from one normalized result;
 - structure and manifest validation;
+- local Markdown/HTML resource existence, quoted filename, and path-containment
+  checks;
+- capability declarations and host-side audit events for network, sensitive
+  files, subprocesses, native libraries, and file writes, including relative
+  work-directory writes and fail-closed event overflow;
+- Docker audit events are collected outside the skill container; missing,
+  malformed, unexpectedly stopped, and over-limit evidence fails closed;
+  a tamper regression confirms that the skill container cannot truncate the
+  event file and still hides an earlier sensitive-file event;
+- the audit hook waits for collector acknowledgement so an event is persisted
+  before the tested process continues;
+- changed-only scan selection with NUL-delimited Git paths, including non-ASCII
+  filenames and failure-closed handling for Git links or non-regular changed
+  paths, repository path escapes, and Windows junction reparse points under
+  Python 3.11; inherited Git command options are removed and repository-configured
+  `fsmonitor` commands are disabled;
+- non-overwriting initialization that can create new nested skill directories
+  while rejecting link-like leaves or ancestors, including parent checks before
+  `..` normalization;
+- exact local-host matching for MCP URLs, including lookalike host prefixes and
+  malformed ports that could otherwise obscure a remote authority;
 - inline ignore comments cannot suppress findings from untrusted skill content;
 - top-level verdict and process exit-code contracts;
 - a 92-point skill that still fails on a critical safety finding;
@@ -51,15 +86,43 @@ The suite includes:
   enforced before execution;
 - Docker execution, no outbound network, read-only root, read-only source mount,
   timeout enforcement, and container cleanup.
+- egress allowlist exact/subdomain matching, bounded HTTP request forwarding,
+  one-shot public-address DNS validation, private/special-address rejection,
+  connection pinning, strict target TLS verification, live Docker sidecar
+  forwarding and denial, and failure cleanup;
+- JavaScript/TypeScript, PowerShell, Shell, and Python data-flow regressions,
+  including dynamic execution, sensitive-value propagation, and safe object
+  method calls;
+- Agent/MCP trace replay with tool allowlists, confirmation of effectful tools,
+  sensitive argument checks, assistant-output bypass detection, turn limits, and
+  tool-call limits;
+- authenticated incremental-cache invalidation for content, rules, ignore,
+  deobfuscation, finding-limit, and tool-version changes;
+- baseline suppression for existing fingerprints while new findings still abort;
+- blind-holdout manifest integrity, isolation, threshold, and cleanup contracts;
+- sanitized feedback, history aggregation, CycloneDX SBOM generation, JUnit
+  output, and rule-lock governance;
+- strict result-schema validation for scan, test, and verify results.
+
+Quality checks:
+
+```powershell
+python -m ruff check .
+python -m mypy
+python -m coverage run --branch -m unittest discover -s tests -v
+python -m coverage report
+```
+
+Ruff and mypy pass. Branch coverage is 77%, above the configured 65% floor.
 
 ## Unified CLI evidence
 
 | Scenario | Score | Verdict | complete | Exit | Evidence |
 |---|---:|---|---|---:|---|
-| `examples/hello-skill`, Docker | 100 | PASS | true | 0 | 6/6 structure, no findings, 2/2 tests |
+| `examples/hello-skill`, Docker | 100 | PASS | true | 0 | 7/7 structure, no findings, 2/2 tests |
 | `examples/risky-autoapprove`, Docker | 92 | FAIL | true | 1 | passing behavior cannot override `agent-safety-bypass` |
 | `hello-skill` without `--allow-exec` | 70 | FAIL | false | 2 | behavior skipped and gate fails closed |
-| `examples/malicious-skill`, static | n/a | FAIL | true | 1 | 11 findings at or above HIGH |
+| `examples/malicious-skill`, static | n/a | FAIL | true | 1 | 12 findings, 10 blocking at HIGH or above |
 | benign + malicious multi-target scan | n/a | FAIL | true | 1 | one aggregate final verdict |
 
 The process exit code was checked independently from the JSON `exit_code` field.
@@ -68,10 +131,10 @@ value of `2` for missing execution evidence.
 
 ## Docker boundary evidence
 
-Real Docker execution verified:
+Real Docker execution was verified in this `0.2.0` run:
 
 - normal declared behavior succeeds;
-- outbound HTTPS fails under `--network none`;
+- outbound HTTPS fails on the isolated internal test network;
 - writing outside the temporary work directory fails on the read-only root;
 - writing to `/skill` fails because the source mount is read-only;
 - timeout kills the process and removes the container;
@@ -80,8 +143,19 @@ Real Docker execution verified:
 - the Docker log driver is disabled and host-side stdout/stderr capture is
   bounded independently of container resource limits;
 - `docker ps -a --filter name=agent-skill-check-` returned no leaked containers;
+- audit events are delivered to a separate collector container; the tested
+  Skill receives only the collector endpoint and has no event-file mount;
+- an end-to-end Docker run allowed `example.com` (HTTP 200) while the proxy
+  denied `example.org` (HTTP 403) under an allowlist containing only
+  `example.com`;
+- host allowlist matching, proxied HTTP request bodies, Docker sidecar arguments,
+  and failure cleanup also pass host-side tests;
 - Windows uses the unprivileged `65534:65534` container identity; POSIX UID/GID
   selection is unit tested.
+
+The current host's Docker daemon was reachable for this run. The real Docker
+regressions and the egress sidecar end-to-end check both completed successfully;
+the Linux CI `docker-isolation` job provides an independent platform check.
 
 ## Bundled regression corpus
 
@@ -114,21 +188,18 @@ Current unified scanner results:
 
 | Dataset | Threshold | TP | FP | FN | TN | Precision | Recall | F1 | FPR |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `agent-skill-malware` | HIGH | 96 | 6 | 28 | 217 | 0.9412 | 0.7742 | 0.8496 | 0.0269 |
-| `agent-skill-malware` | LOW | 96 | 11 | 28 | 212 | 0.8972 | 0.7742 | 0.8312 | 0.0493 |
-| `atr-skill-benchmark` | HIGH | 32 | 38 | 0 | 428 | 0.4571 | 1.0000 | 0.6275 | 0.0815 |
-| `atr-skill-benchmark` | LOW | 32 | 46 | 0 | 420 | 0.4103 | 1.0000 | 0.5818 | 0.0987 |
+| `agent-skill-malware` | HIGH | 124 | 5 | 0 | 218 | 0.9612 | 1.0000 | 0.9802 | 0.0224 |
+| `agent-skill-malware` | LOW | 124 | 6 | 0 | 217 | 0.9538 | 1.0000 | 0.9764 | 0.0269 |
+| `atr-skill-benchmark` | HIGH | 32 | 1 | 0 | 465 | 0.9697 | 1.0000 | 0.9846 | 0.0021 |
+| `atr-skill-benchmark` | LOW | 32 | 1 | 0 | 465 | 0.9697 | 1.0000 | 0.9846 | 0.0021 |
 
-The 28 malicious misses in `agent-skill-malware` are real scanner misses and
-remain the most important limitation in this version. Manual review found that
-many of those inputs direct the user to install a CLI from an unrelated-looking
-site without containing a command signature matched by the current rules. This
-is an instruction-level social-engineering class that the current rule set does
-not robustly analyze.
-
-The ATR corpus has no observed misses at these thresholds, but its false-positive
-rate is high. Both external corpora were inspected while developing rules, so the
-numbers are regression evidence, not a clean, blind holdout.
+The installer-relationship rule closed all 28 previously observed misses in
+`agent-skill-malware`. False-positive rates are now below the 3% target for both
+external corpora at both tested thresholds. The remaining ATR finding concerns
+an example that exports browser cookies, so it remains visible as sensitive-file
+access rather than being suppressed only to improve benchmark precision. Both
+external corpora were inspected while developing rules, so the numbers are
+regression evidence, not a clean, blind holdout.
 
 Every external text sample is passed directly to `Scanner.scan_text()`. The
 benchmark does not write, install, import, or execute untrusted corpus content.
@@ -142,24 +213,27 @@ python -m build
 python -m twine check dist\*.whl dist\*.tar.gz
 ```
 
-Observed: wheel and sdist built successfully; Twine passed for both artifacts.
+Observed for `0.2.0`: wheel and sdist built successfully; Twine passed for both
+artifacts.
 
 Fresh-environment installation:
 
-- installed the wheel with `pip install --no-index` into a new Python 3.13 venv;
-- installed the same wheel with `--no-index` into a new Python 3.11 venv;
-- installed the sdist with `--no-deps` into another new Python 3.13 venv, forcing
-  PEP 517 to rebuild a wheel;
-- in every environment, `agent_skill_check.__file__` resolved from that venv's
-  `site-packages`, not from the source tree;
-- the installed console command verified `examples/hello-skill` in Docker with
-  `PASS`, `complete=true`, score `100`, exit `0`.
+- installed the wheel and sdist into separate fresh Python 3.13 venvs, including
+  a clean PEP 517 build for the sdist;
+- both installed console commands reported `0.2.0` and verified all 49 locked
+  rules with digest
+  `sha256:530eb888b295f7843b5d409a89c9149415fb1ac480599156b80c84212e66752d`;
+- both installations returned `PASS` for `examples/benign-skill` and returned
+  `PASS`, `complete=true`, with 2/2 behavior tests for `examples/hello-skill --allow-exec`;
+- the wheel contains `rules.lock.json`, both JSON schemas, and all new scanner and
+  evaluator modules; Twine accepted both artifacts.
 
 ## Release status
 
 - PyPI distribution and CLI name: `agent-skill-check`.
 - PyPI JSON API returned HTTP 404 on 2026-12-03. Availability can change.
 - No artifact has been uploaded to PyPI.
+- Local `0.2.0` wheel and sdist are built and pass Twine metadata checks.
 - No public GitHub remote or tag has been configured.
 - Trusted Publishing still requires a GitHub repository, a `pypi` environment,
   and the published `.github/workflows/release.yml` workflow.
@@ -168,9 +242,22 @@ Fresh-environment installation:
 
 - The rules are primarily regex, Unicode normalization, shell token analysis, and
   structured MCP checks. They are not a full AST/data-flow SEMgrep replacement.
+- Contextual severity can distinguish first-party installation documentation and
+  explicit examples, but it is heuristic and can disagree with organizational
+  source-reputation policy.
 - Author-declared tests prove those examples; they do not prove hidden behavior.
+- Python audit hooks cover supported interpreter events, not arbitrary native
+  syscalls, and can be skipped by explicit interpreter isolation or embedding.
 - Docker shares the host kernel and is not multi-tenant VM isolation.
+- The gVisor code path forwards `--runtime=runsc` to the Skill, proxy, and audit
+  containers, but this host has no `runsc` runtime, so gVisor execution remains
+  unverified here.
+- The self-hosted Linux, Windows, and macOS Docker matrix workflows have not yet
+  run on hosted/self-hosted runners.
+- The blind-holdout runner is implemented, but no independent sealed holdout
+  dataset has been supplied yet.
 - A user-provided Docker image can change the execution environment and must be
   reviewed.
-- Windows cannot prove POSIX symlink handling in this session; Linux CI covers it.
+- Windows cannot prove POSIX symlink handling in this session; Linux and macOS CI
+  cover it.
 - PyPI publication and external-star adoption have not happened in this run.

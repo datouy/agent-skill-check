@@ -27,6 +27,7 @@
     "action": {"enum": ["scan", "test", "verify"]},
     "target": {
       "oneOf": [
+        {"type": "null"},
         {"type": "string"},
         {"type": "array", "items": {"type": "string"}, "minItems": 1}
       ]
@@ -36,12 +37,12 @@
       "items": {"type": "string"},
       "minItems": 1
     },
-    "policy": {"type": "object"},
+    "policy": {"$ref": "#/$defs/policy"},
     "policy_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "structure": {"type": "object"},
-    "scan": {"type": "object"},
-    "behavior": {"type": "object"},
-    "score": {"type": "object"},
+    "structure": {"$ref": "#/$defs/structure"},
+    "scan": {"$ref": "#/$defs/scan"},
+    "behavior": {"$ref": "#/$defs/behavior"},
+    "score": {"$ref": "#/$defs/score"},
     "verdict": {"enum": ["PASS", "FAIL"]},
     "complete": {"type": "boolean"},
     "exit_code": {"enum": [0, 1, 2]},
@@ -74,7 +75,264 @@
         }
       },
       "then": {"properties": {"exit_code": {"const": 1}}}
+    },
+    {
+      "if": {"properties": {"complete": {"const": true}}},
+      "then": {"required": ["policy", "policy_hash"]}
+    },
+    {
+      "if": {
+        "properties": {
+          "complete": {"const": true},
+          "action": {"const": "scan"}
+        }
+      },
+      "then": {"required": ["scan"]}
+    },
+    {
+      "if": {
+        "properties": {
+          "complete": {"const": true},
+          "action": {"const": "test"}
+        }
+      },
+      "then": {"required": ["behavior"]}
+    },
+    {
+      "if": {
+        "properties": {
+          "complete": {"const": true},
+          "action": {"const": "verify"}
+        }
+      },
+      "then": {"required": ["structure", "scan", "behavior", "score"]}
     }
   ],
-  "additionalProperties": true
+  "additionalProperties": true,
+  "$defs": {
+    "status": {"enum": ["PASS", "FAIL", "INCOMPLETE"]},
+    "policy": {
+      "type": "object",
+      "required": [
+        "source",
+        "pass_score",
+        "fail_on",
+        "require_structure",
+        "require_tests",
+        "max_files",
+        "max_file_size",
+        "ignore",
+        "exceptions",
+        "sandbox"
+      ],
+      "properties": {
+        "source": {"type": ["string", "null"]},
+        "pass_score": {"type": "number", "minimum": 0, "maximum": 100},
+        "fail_on": {"enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]},
+        "require_structure": {"type": "boolean"},
+        "require_tests": {"type": "boolean"},
+        "max_files": {"type": "integer", "minimum": 1},
+        "max_file_size": {"type": "integer", "minimum": 1},
+        "ignore": {"type": "array", "items": {"type": "string"}},
+        "exceptions": {"type": "array", "items": {"type": "object"}},
+        "sandbox": {
+          "type": "object",
+          "required": ["backend", "timeout_seconds", "docker_image", "network_allowlist"],
+          "properties": {
+            "backend": {"enum": ["gvisor", "docker", "tempdir", "none"]},
+            "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 300},
+            "docker_image": {"type": "string", "minLength": 1},
+            "network_allowlist": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {"type": "string", "minLength": 1}
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "rule_id",
+        "severity",
+        "message",
+        "file",
+        "line",
+        "column",
+        "snippet",
+        "recommendation",
+        "fingerprint"
+      ],
+      "properties": {
+        "rule_id": {"type": "string", "minLength": 1},
+        "severity": {"enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]},
+        "message": {"type": "string"},
+        "file": {"type": "string"},
+        "line": {"type": "integer", "minimum": 1},
+        "column": {"type": "integer", "minimum": 1},
+        "snippet": {"type": "string"},
+        "recommendation": {"type": "string"},
+        "fingerprint": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "target": {"type": "string"},
+        "accepted_by": {"type": "object"}
+      },
+      "additionalProperties": true
+    },
+    "scan_error": {
+      "type": "object",
+      "required": ["path", "error"],
+      "properties": {
+        "path": {"type": "string"},
+        "error": {"type": "string"},
+        "target": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "discovered",
+        "scanned",
+        "skipped_assets",
+        "unsupported",
+        "skipped_large",
+        "truncated_findings",
+        "discovered_files",
+        "scanned_files",
+        "skipped_asset_files",
+        "unsupported_files",
+        "skipped_large_files",
+        "skipped_directories"
+      ],
+      "properties": {
+        "discovered": {"type": "integer", "minimum": 0},
+        "scanned": {"type": "integer", "minimum": 0},
+        "skipped_assets": {"type": "integer", "minimum": 0},
+        "unsupported": {"type": "integer", "minimum": 0},
+        "skipped_large": {"type": "integer", "minimum": 0},
+        "truncated_findings": {"type": "integer", "minimum": 0},
+        "discovered_files": {"type": "array", "items": {"type": "string"}},
+        "scanned_files": {"type": "array", "items": {"type": "string"}},
+        "skipped_asset_files": {"type": "array", "items": {"type": "string"}},
+        "unsupported_files": {"type": "array", "items": {"type": "string"}},
+        "skipped_large_files": {"type": "array", "items": {"type": "string"}},
+        "skipped_directories": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "scan": {
+      "type": "object",
+      "required": ["status", "complete", "findings", "errors", "blocking", "counts"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "complete": {"type": "boolean"},
+        "rules": {"type": "integer", "minimum": 0},
+        "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+        "accepted_findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+        "blocking": {"type": "integer", "minimum": 0},
+        "errors": {"type": "array", "items": {"$ref": "#/$defs/scan_error"}},
+        "counts": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "accepted_counts": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "total_findings": {"type": "integer", "minimum": 0},
+        "coverage": {"$ref": "#/$defs/coverage"},
+        "targets": {"type": "integer", "minimum": 1},
+        "changed_files": {"type": "array", "items": {"type": "string"}}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"complete": {"const": true}}},
+          "then": {"required": ["coverage"]}
+        }
+      ],
+      "additionalProperties": true
+    },
+    "structure": {
+      "type": "object",
+      "required": ["status", "passed", "total", "checks"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "passed": {"type": "integer", "minimum": 0},
+        "total": {"type": "integer", "minimum": 0},
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "ok"],
+            "properties": {
+              "label": {"type": "string"},
+              "ok": {"type": "boolean"}
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "behavior_test": {
+      "type": "object",
+      "required": ["name", "passed", "checks"],
+      "properties": {
+        "name": {"type": "string"},
+        "passed": {"type": "boolean"},
+        "skipped": {"type": "boolean"},
+        "sandbox": {"enum": ["gvisor", "docker", "tempdir", "none"]},
+        "reason": {"type": ["string", "null"]},
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "ok"],
+            "properties": {
+              "label": {"type": "string"},
+              "ok": {"type": "boolean"}
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "behavior": {
+      "type": "object",
+      "required": [
+        "status",
+        "complete",
+        "sandbox",
+        "defined",
+        "executed",
+        "passed",
+        "failed",
+        "skipped",
+        "tests",
+        "errors"
+      ],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "complete": {"type": "boolean"},
+        "sandbox": {"enum": ["gvisor", "docker", "tempdir", "none"]},
+        "defined": {"type": "integer", "minimum": 0},
+        "executed": {"type": "integer", "minimum": 0},
+        "passed": {"type": "integer", "minimum": 0},
+        "failed": {"type": "integer", "minimum": 0},
+        "skipped": {"type": "integer", "minimum": 0},
+        "tests": {"type": "array", "items": {"$ref": "#/$defs/behavior_test"}},
+        "errors": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "score": {
+      "type": "object",
+      "required": ["total", "structure", "safety", "tests"],
+      "properties": {
+        "total": {"type": "number", "minimum": 0, "maximum": 100},
+        "structure": {"type": "number", "minimum": 0, "maximum": 30},
+        "safety": {"type": "number", "minimum": 0, "maximum": 40},
+        "tests": {"type": "number", "minimum": 0, "maximum": 30}
+      },
+      "additionalProperties": true
+    }
+  }
 }

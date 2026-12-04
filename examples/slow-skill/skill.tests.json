@@ -1,6 +1,12 @@
 {
   "name": "slow-skill",
   "description": "timeout test",
+  "capabilities": {
+    "network": false,
+    "file_write": false,
+    "subprocess": false,
+    "sensitive_files": false
+  },
   "tests": [
     {
       "name": "should time out",

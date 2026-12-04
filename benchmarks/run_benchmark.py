@@ -8,8 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 
-from agent_skill_check.scanner.finding import Severity, severity_rank
-from agent_skill_check.scanner.scanner import Scanner
+from agent_skill_check.scanner.finding import Severity, severity_rank  # noqa: E402
+from agent_skill_check.scanner.scanner import Scanner  # noqa: E402
 
 
 def is_flagged(findings, min_sev):

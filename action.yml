@@ -18,9 +18,21 @@ inputs:
     required: false
     default: ""
   format:
-    description: Output format, text or json.
+    description: Output format, text, json, sarif, or junit.
     required: false
     default: "text"
+  baseline:
+    description: Optional prior JSON result or fingerprint baseline for scan/verify.
+    required: false
+    default: ""
+  cache-dir:
+    description: Optional trusted analysis cache directory outside the scan target.
+    required: false
+    default: ""
+  rules:
+    description: Optional custom rule-set JSON governed outside the untrusted Skill.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -35,6 +47,9 @@ runs:
         ASC_ALLOW_EXEC: ${{ inputs.allow-exec }}
         ASC_CONFIG: ${{ inputs.config }}
         ASC_FORMAT: ${{ inputs.format }}
+        ASC_BASELINE: ${{ inputs.baseline }}
+        ASC_CACHE_DIR: ${{ inputs.cache-dir }}
+        ASC_RULES: ${{ inputs.rules }}
       run: |
         args=("$ASC_MODE" "$ASC_PATH" --format "$ASC_FORMAT")
         if [[ -n "$ASC_CONFIG" ]]; then
@@ -42,6 +57,15 @@ runs:
         fi
         if [[ "$ASC_ALLOW_EXEC" == "true" ]]; then
           args+=(--allow-exec)
+        fi
+        if [[ -n "$ASC_BASELINE" ]]; then
+          args+=(--baseline "$ASC_BASELINE")
+        fi
+        if [[ -n "$ASC_CACHE_DIR" ]]; then
+          args+=(--cache-dir "$ASC_CACHE_DIR")
+        fi
+        if [[ -n "$ASC_RULES" ]]; then
+          args+=(--rules "$ASC_RULES")
         fi
         agent-skill-check "${args[@]}"
 branding:

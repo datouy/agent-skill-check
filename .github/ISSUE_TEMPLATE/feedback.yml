@@ -1,0 +1,60 @@
+name: Scanner feedback
+description: Report a scanner false positive, false negative, crash, or integration issue.
+title: "[Scanner feedback] "
+labels:
+  - feedback
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Generate a sanitized draft with `agent-skill-check feedback result.json`.
+        Do not paste credentials, private paths, or an entire untrusted Skill.
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: Issue type
+      options:
+        - False positive
+        - False negative
+        - Crash or incomplete scan
+        - Missing language or protocol coverage
+        - CI or IDE integration
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Agent Skill Check version
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal sanitized reproduction
+      description: Attach the smallest non-sensitive Skill, manifest, or trace that reproduces the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        OS:
+        Python:
+        Docker/runtime:
+    validations:
+      required: true

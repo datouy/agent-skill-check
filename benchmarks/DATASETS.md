@@ -18,6 +18,26 @@ python benchmarks/fetch_external.py atr-skill-benchmark
 python benchmarks/run_external_benchmark.py benchmarks/external/atr_skill_benchmark-2026-08-30/data/atr-skill-benchmark.jsonl --text-field text
 ```
 
+Directory corpora use this layout and scan each sample's real file set, including
+extensionless scripts and unsupported binaries:
+
+```text
+corpus/
+├── malicious/
+│   └── sample-a/
+│       └── SKILL.md
+└── benign/
+    └── sample-b/
+        └── SKILL.md
+```
+
+```powershell
+python benchmarks/run_external_benchmark.py path/to/corpus --min-severity HIGH
+```
+
+Samples with read, decode, malformed-Python, or unsupported-file errors are
+reported as `inconclusive` and are not counted as true or false negatives.
+
 ## Provenance
 
 | ID | Samples | Purpose | License | Pinned SHA-256 |

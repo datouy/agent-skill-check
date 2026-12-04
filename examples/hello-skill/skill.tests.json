@@ -1,6 +1,12 @@
 {
   "name": "hello-skill",
   "description": "A minimal demo skill that greets a person by name.",
+  "capabilities": {
+    "network": false,
+    "file_write": false,
+    "subprocess": false,
+    "sensitive_files": false
+  },
   "tests": [
     {
       "name": "greets a named person",

@@ -2,12 +2,16 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from importlib import resources
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+from jsonschema import Draft202012Validator
+
 from agent_skill_check.cli import main
 from agent_skill_check.config import LoadedPolicy, Policy
+from agent_skill_check.report import error_result
 from agent_skill_check.service import run_scan, run_scan_many, run_test, run_verify
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -143,7 +147,7 @@ class TestOneVerdictContract(unittest.TestCase):
         self.assertEqual(report["verdict"], "FAIL")
         self.assertFalse(report["complete"])
         self.assertEqual(report["exit_code"], 2)
-        self.assertIn("requires sandbox.backend='docker'", report["reasons"][0])
+        self.assertIn("requires sandbox.backend='docker' or 'gvisor'", report["reasons"][0])
 
     def test_multi_scan_returns_one_final_verdict(self):
         report = run_scan_many(
@@ -157,6 +161,9 @@ class TestOneVerdictContract(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertEqual(report["exit_code"], 1)
         self.assertEqual(report["scan"]["targets"], 2)
+        self.assertEqual(report["scan"]["coverage"]["discovered"], 2)
+        self.assertEqual(report["scan"]["coverage"]["scanned"], 2)
+        self.assertEqual(len(report["scan"]["coverage"]["discovered_files"]), 2)
         self.assertGreater(report["scan"]["blocking"], 0)
 
 
@@ -168,6 +175,50 @@ class TestCLI(unittest.TestCase):
         schema = json.loads(output.getvalue())
         self.assertEqual(code, 0)
         self.assertEqual(schema["properties"]["verdict"]["enum"], ["PASS", "FAIL"])
+
+    def test_all_public_result_shapes_match_schema(self):
+        schema = json.loads(
+            resources.files("agent_skill_check")
+            .joinpath("schemas/result-1.0.schema.json")
+            .read_text(encoding="utf-8")
+        )
+        validator = Draft202012Validator(schema)
+        reports = {
+            "scan": run_scan(
+                ROOT / "examples" / "benign-skill",
+                LoadedPolicy(Policy(), None),
+            ),
+            "test": run_test(
+                ROOT / "examples" / "hello-skill",
+                LoadedPolicy(Policy(), None),
+                allow_exec=False,
+            ),
+            "verify": run_verify(
+                ROOT / "examples" / "hello-skill",
+                LoadedPolicy(Policy(sandbox="tempdir"), None),
+                allow_exec=False,
+            ),
+            "multi-scan": run_scan_many(
+                [
+                    ROOT / "examples" / "benign-skill",
+                    ROOT / "examples" / "hello-skill",
+                ],
+                LoadedPolicy(Policy(), None),
+            ),
+            "pre-target-error": error_result(
+                "scan", None, "configuration failed before target resolution", "0.2.0"
+            ),
+        }
+        for name, report in reports.items():
+            with self.subTest(name=name):
+                errors = sorted(
+                    validator.iter_errors(report), key=lambda error: list(error.path)
+                )
+                self.assertEqual(
+                    errors,
+                    [],
+                    "\n".join(error.message for error in errors),
+                )
 
     def test_verify_rejects_non_docker_policy(self):
         with tempfile.TemporaryDirectory() as d:
@@ -188,7 +239,32 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(report["verdict"], "FAIL")
         self.assertFalse(report["complete"])
-        self.assertIn("requires sandbox.backend='docker'", report["reasons"][0])
+        self.assertIn("requires sandbox.backend='docker' or 'gvisor'", report["reasons"][0])
+
+    def test_multi_target_scan_ignores_policies_inside_each_untrusted_skill(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            first = root / "first"
+            second = root / "second"
+            first.mkdir()
+            second.mkdir()
+            (first / "SKILL.md").write_text("safe\n", encoding="utf-8")
+            (second / "SKILL.md").write_text("safe\n", encoding="utf-8")
+            (first / "agent-skill-check.toml").write_text(
+                '[policy]\nfail_on = "HIGH"\n', encoding="utf-8"
+            )
+            (second / "agent-skill-check.toml").write_text(
+                '[policy]\nfail_on = "MEDIUM"\n', encoding="utf-8"
+            )
+            output = StringIO()
+            with redirect_stdout(output):
+                code = main([
+                    "scan", str(first), str(second), "--format", "json"
+                ])
+            report = json.loads(output.getvalue())
+        self.assertEqual(code, 0)
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["policy"]["source_trust"], "builtin")
 
 
 if __name__ == "__main__":

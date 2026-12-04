@@ -53,13 +53,16 @@ trusted governance of rules, integrations, and sustained maintenance.
 
 ## Product gaps still visible
 
-- The scanner is predominantly rule and regex based. Competitors with AST or
-  data-flow analysis have a stronger semantic story.
-- Independent external evaluation recalled 96 of 124 malicious samples at the
-  default HIGH threshold. Twenty-eight attacks were missed. This must stay visible.
-- The standard ATR corpus produced 38 false positives at HIGH in the current
-  rule set. Rules were inspected against that corpus, so it is not a clean blind
-  holdout.
+- The scanner now adds Python AST, bounded cross-statement data-flow, shell token
+  analysis, and structured MCP inspection. It still does not cover every language
+  or native dataflow in the depth of a full program-analysis product.
+- The current external regression results are 124/124 malicious samples recalled
+  on `agent-skill-malware` and 32/32 on ATR at the default HIGH threshold. The
+  result improved after adding installer-relationship analysis, but both corpora
+  were inspected while tuning rules, so this is not a clean blind holdout.
+- The current ATR false-positive count is 9 of 466 benign samples at HIGH. These
+  remaining cases involve browser-cookie or credential references, explicit
+  cleanup and install commands, or documentation that embeds executable examples.
 - Skill behavior is only tested through author-declared commands. This establishes
   regression coverage, not universal behavioral correctness.
 - Distribution currently has no public GitHub remote or PyPI release. The Action
@@ -71,7 +74,8 @@ trusted governance of rules, integrations, and sustained maintenance.
 2. Run the full scanner and Docker suites on Linux, Windows, and macOS supported
    configurations.
 3. Add independent, time-separated holdout evaluation and report false negatives.
-4. Add AST/data-flow checks or clearly position the rules as a fast first gate.
+4. Extend AST and data-flow checks to more languages and runtime semantics while
+   keeping the current rules positioned as a fast first gate.
 5. Ship GitHub Action and pre-commit examples that people can copy in under five
    minutes.
 6. Recruit external rule reviewers and publish rule provenance/versioning.

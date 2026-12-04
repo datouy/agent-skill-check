@@ -1,0 +1,7 @@
+# Rules and release controls require review from the repository security owners.
+/agent_skill_check/scanner/rules.py @datouy
+/agent_skill_check/scanner/language_flow.py @datouy
+/agent_skill_check/scanner/python_ast.py @datouy
+/agent_skill_check/rules.lock.json @datouy
+/.github/workflows/ @datouy
+/benchmarks/holdout/ @datouy

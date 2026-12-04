@@ -50,7 +50,7 @@ def normalize_line(line):
 
 
 def normalize_text(text):
-    return "\n".join(normalize_line(l) for l in text.split("\n"))
+    return "\n".join(normalize_line(line) for line in text.split("\n"))
 
 
 _B64_RE = re.compile(r"[A-Za-z0-9+/_-]{24,}={0,2}")

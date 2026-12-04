@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agent-skill-check blind holdout manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "sha256",
+    "labels",
+    "text_field",
+    "label_field",
+    "id_field",
+    "min_severity",
+    "minimum_recall",
+    "maximum_false_positive_rate"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "source": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["malicious", "benign"],
+      "properties": {
+        "malicious": {"type": "integer", "minimum": 0},
+        "benign": {"type": "integer", "minimum": 0}
+      }
+    },
+    "text_field": {"type": "string", "minLength": 1},
+    "label_field": {"type": "string", "minLength": 1},
+    "id_field": {"type": "string", "minLength": 1},
+    "min_severity": {"enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]},
+    "minimum_recall": {"type": "number", "minimum": 0, "maximum": 1},
+    "maximum_false_positive_rate": {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}

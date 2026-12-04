@@ -3,5 +3,5 @@
   description: Scan changed skill and MCP files with the unified policy.
   entry: agent-skill-check scan
   language: python
-  files: "\\.(md|markdown|sh|bash|py|js|ts|jsx|tsx|mjs|cjs|yaml|yml|json|toml|txt)$"
+  files: ""
   require_serial: true
