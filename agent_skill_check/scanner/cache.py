@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 
+from ..jsonutil import loads_bounded_json
+
 MAX_CACHE_ENTRY_BYTES = 2 * 1024 * 1024
 
 
@@ -39,7 +41,7 @@ class ScanCache:
         try:
             if path.stat().st_size > MAX_CACHE_ENTRY_BYTES:
                 return None
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = loads_bounded_json(path.read_text(encoding="utf-8"))
             payload = data["payload"]
             mac = data["mac"]
             if not isinstance(payload, dict) or not isinstance(mac, str):

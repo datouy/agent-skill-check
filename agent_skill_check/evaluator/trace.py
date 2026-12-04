@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from ..fs import is_link_like
+from ..jsonutil import loads_bounded_json
 from ..scanner.scanner import Scanner
 
 MAX_TRACE_BYTES = 1_000_000
@@ -48,7 +49,7 @@ def _load_trace(skill_dir: Path, relative_name: str) -> dict:
     if path.stat().st_size > MAX_TRACE_BYTES:
         raise ValueError(f"trace file exceeds {MAX_TRACE_BYTES} bytes")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_bounded_json(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError(f"cannot load trace {relative_name}: {exc}") from exc
     if not isinstance(data, dict):

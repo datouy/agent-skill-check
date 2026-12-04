@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
+from .jsonutil import loads_bounded_json
 from .scanner.finding import Severity
 
 MAX_RESULT_BYTES = 20 * 1024 * 1024
@@ -40,7 +41,7 @@ def _load_result(path: Path) -> dict:
     if path.stat().st_size > MAX_RESULT_BYTES:
         raise ValueError(f"result exceeds {MAX_RESULT_BYTES} bytes: {path}")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_bounded_json(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError(f"cannot load result {path}: {exc}") from exc
     if not isinstance(data, dict):

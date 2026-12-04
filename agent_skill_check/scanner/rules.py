@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..jsonutil import loads_bounded_json
 from .finding import Severity
 
 RULE_STATUSES = {"stable", "experimental", "deprecated"}
@@ -759,7 +760,7 @@ def load_rules(path=None):
                 f"rule set exceeds {MAX_RULE_FILE_BYTES} bytes: {source}"
             )
         try:
-            data = json.loads(source.read_text(encoding="utf-8-sig"))
+            data = loads_bounded_json(source.read_text(encoding="utf-8-sig"))
         except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
             raise ValueError(f"cannot parse rule set {source}: {exc}") from exc
         return build_rules(data)

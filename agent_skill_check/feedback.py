@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any, cast
 
+from .jsonutil import loads_bounded_json
 from .redact import redact_secrets
 
 MAX_RESULT_BYTES = 20 * 1024 * 1024
@@ -33,7 +34,7 @@ def load_feedback_result(path: str | Path) -> dict:
     if result_path.stat().st_size > MAX_RESULT_BYTES:
         raise ValueError(f"result file exceeds {MAX_RESULT_BYTES} bytes")
     try:
-        data = json.loads(result_path.read_text(encoding="utf-8"))
+        data = loads_bounded_json(result_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError(f"cannot load result {result_path}: {exc}") from exc
     if not isinstance(data, dict):

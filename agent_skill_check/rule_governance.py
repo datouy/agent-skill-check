@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from .jsonutil import loads_bounded_json
 from .scanner.rules import Rule
 
 LOCK_SCHEMA_VERSION = "1.0"
@@ -72,4 +73,4 @@ def verify_rule_lock(manifest: dict, rules: list[Rule]) -> list[str]:
 
 
 def load_bundled_rule_lock() -> dict:
-    return json.loads(LOCK_PATH.read_text(encoding="utf-8"))
+    return loads_bounded_json(LOCK_PATH.read_text(encoding="utf-8"))

@@ -12,6 +12,7 @@ from typing import Any
 from .evaluator.audit import DEFAULT_CAPABILITIES
 from .evaluator.runner import DEFAULT_DOCKER_IMAGE
 from .fs import find_link_component, is_link_like
+from .jsonutil import loads_bounded_json
 
 DEFAULT_POLICY = f"""[policy]
 pass_score = 70
@@ -167,7 +168,7 @@ def run_doctor(check_docker: bool = True) -> dict[str, Any]:
         )
         if runtimes.returncode == 0:
             try:
-                parsed = json.loads(runtimes.stdout or "{}")
+                parsed = loads_bounded_json(runtimes.stdout or "{}")
             except json.JSONDecodeError:
                 parsed = {}
             if isinstance(parsed, dict):

@@ -5,6 +5,7 @@ import os
 import textwrap
 from pathlib import Path
 
+from ..jsonutil import loads_bounded_json
 from ..redact import redact_secrets
 
 DEFAULT_CAPABILITIES = {
@@ -148,6 +149,29 @@ _COLLECTOR_SOURCE = textwrap.dedent(
     _overflowed = False
     _lock = threading.Lock()
 
+    def _loads_bounded_json(text, max_depth=64):
+        depth = 0
+        in_string = False
+        escaped = False
+        for char in text:
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    in_string = False
+                continue
+            if char == '"':
+                in_string = True
+            elif char in "[{":
+                depth += 1
+                if depth > max_depth:
+                    raise RecursionError("JSON nesting exceeds the parser limit")
+            elif char in "]}":
+                depth -= 1
+        return json.loads(text)
+
     class Handler(socketserver.StreamRequestHandler):
         def handle(self):
             global _count, _overflowed
@@ -166,7 +190,7 @@ _COLLECTOR_SOURCE = textwrap.dedent(
                     }
                 else:
                     try:
-                        event = json.loads(raw.decode("utf-8"))
+                        event = _loads_bounded_json(raw.decode("utf-8"))
                     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
                         event = {
                             "kind": "audit_invalid",
@@ -271,7 +295,7 @@ def read_audit_events(path: Path, limit: int = MAX_AUDIT_EVENTS) -> list[dict]:
                     })
                     continue
                 try:
-                    event = json.loads(raw.decode("utf-8"))
+                    event = loads_bounded_json(raw.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
                     events.append({
                         "kind": "audit_invalid",

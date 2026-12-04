@@ -14,6 +14,7 @@ from .config import SEVERITIES, LoadedPolicy, PolicyError, load_policy, policy_d
 from .evaluator.runner import SANDBOX_MODES
 from .feedback import build_feedback, load_feedback_result, render_feedback_markdown
 from .history import build_history, render_history_text
+from .jsonutil import loads_bounded_json
 from .report import error_result, render_json, render_junit, render_sarif, render_text
 from .rule_governance import (
     build_rule_lock,
@@ -320,7 +321,7 @@ def main(argv=None) -> int:
         elif args.action == "verify":
             try:
                 if args.lock:
-                    lock = json.loads(Path(args.lock).read_text(encoding="utf-8"))
+                    lock = loads_bounded_json(Path(args.lock).read_text(encoding="utf-8"))
                 elif args.rules:
                     raise ValueError("custom rules require an explicit --lock file")
                 else:

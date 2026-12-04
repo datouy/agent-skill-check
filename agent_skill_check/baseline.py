@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+from .jsonutil import loads_bounded_json
+
 MAX_BASELINE_BYTES = 10 * 1024 * 1024
 MAX_BASELINE_FINGERPRINTS = 100_000
 FINGERPRINT_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -16,7 +18,7 @@ def load_baseline(path: str | Path) -> set[str]:
     if baseline_path.stat().st_size > MAX_BASELINE_BYTES:
         raise ValueError(f"baseline exceeds {MAX_BASELINE_BYTES} bytes")
     try:
-        data = json.loads(baseline_path.read_text(encoding="utf-8"))
+        data = loads_bounded_json(baseline_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError(f"cannot load baseline {baseline_path}: {exc}") from exc
     if isinstance(data, list):

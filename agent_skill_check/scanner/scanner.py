@@ -9,6 +9,7 @@ import urllib.parse
 from pathlib import Path
 
 from ..fs import is_link_like
+from ..jsonutil import loads_bounded_json
 from ..redact import redact_secrets
 from ..version import __version__
 from . import mcp
@@ -544,7 +545,7 @@ class Scanner:
         lower = name.lower()
         if lower in mcp.MCP_MANIFEST_NAMES or (lower.endswith(".json") and mcp.looks_like_mcp(text)):
             try:
-                data = json.loads(text)
+                data = loads_bounded_json(text)
                 structured = [
                     finding
                     for finding in mcp.analyze(data, text, file_path=str(file_path))

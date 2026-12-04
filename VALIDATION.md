@@ -24,12 +24,12 @@ Command:
 python -m unittest discover -s tests -v
 ```
 
-Observed result: 235 tests run, 232 passed, 3 skipped. The skipped cases create
+Observed result: 239 tests run, 236 passed, 3 skipped. The skipped cases create
 symbolic links, which this non-elevated Windows session is not permitted to do.
 The Docker daemon cases were executed rather than skipped.
 
 The same suite was also run with `py -3.11 -m unittest discover -s tests -q`:
-235 tests run, 232 passed, 3 skipped.
+239 tests run, 236 passed, 3 skipped.
 
 The suite includes:
 

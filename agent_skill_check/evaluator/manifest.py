@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from ..fs import is_link_like
+from ..jsonutil import loads_bounded_json
 from .audit import normalize_capabilities
 
 MANIFEST_NAME = "skill.tests.json"
@@ -37,7 +38,7 @@ def load_manifest(skill_dir):
     try:
         if p.stat().st_size > MAX_MANIFEST_BYTES:
             raise ValueError(f"{p} exceeds {MAX_MANIFEST_BYTES} bytes")
-        data = json.loads(p.read_text(encoding="utf-8"))
+        data = loads_bounded_json(p.read_text(encoding="utf-8"))
     except OSError as e:
         raise ValueError(f"cannot read {p}: {e}") from e
     except json.JSONDecodeError as e:
