@@ -344,6 +344,19 @@ class TestSandbox(unittest.TestCase):
     def test_default_image_is_pinned(self):
         self.assertIn("@sha256:", DEFAULT_DOCKER_IMAGE)
 
+    def test_docker_availability_requires_a_linux_daemon(self):
+        windows_daemon = subprocess.CompletedProcess(
+            args=["docker"], returncode=0, stdout="windows\n", stderr=""
+        )
+        linux_daemon = subprocess.CompletedProcess(
+            args=["docker"], returncode=0, stdout="linux\n", stderr=""
+        )
+
+        with patch("subprocess.run", return_value=windows_daemon):
+            self.assertFalse(_docker_available())
+        with patch("subprocess.run", return_value=linux_daemon):
+            self.assertTrue(_docker_available())
+
     def test_gvisor_runtime_is_added_to_every_container(self):
         with (
             patch(

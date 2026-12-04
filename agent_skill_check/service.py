@@ -316,6 +316,8 @@ def run_changed_scan(root: str | Path, loaded: LoadedPolicy,
             [f"cannot determine changed files: {exc}"],
         )
 
+    path = path.resolve()
+
     scan = _scan_component(
         path,
         loaded.policy,

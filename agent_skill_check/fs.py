@@ -4,6 +4,9 @@ import os
 from pathlib import Path
 
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+_SYSTEM_LINK_ALIASES = frozenset(
+    {Path("/etc"), Path("/tmp"), Path("/var")}
+)
 
 
 def is_link_like(path: str | Path) -> bool:
@@ -31,6 +34,8 @@ def find_link_component(path: str | Path) -> Path | None:
     except (OSError, RuntimeError):
         return None
     for current in (candidate, *candidate.parents):
+        if current in _SYSTEM_LINK_ALIASES:
+            continue
         if is_link_like(current):
             return current
     return None

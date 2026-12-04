@@ -10,6 +10,7 @@ from agent_skill_check.bootstrap import initialise_skill, run_doctor
 from agent_skill_check.cli import main
 from agent_skill_check.config import load_policy
 from agent_skill_check.evaluator.manifest import load_manifest
+from agent_skill_check.fs import find_link_component
 
 
 class TestBootstrap(unittest.TestCase):
@@ -81,6 +82,19 @@ class TestBootstrap(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(ValueError, "symlink or junction"):
                     initialise_skill(target)
+
+    def test_system_path_alias_is_not_treated_as_a_skill_symlink(self):
+        with tempfile.TemporaryDirectory() as d:
+            alias = Path(d) / "system-alias"
+            leaf = alias / "new-skill"
+            with (
+                patch("agent_skill_check.fs._SYSTEM_LINK_ALIASES", frozenset({alias})),
+                patch(
+                    "agent_skill_check.fs.is_link_like",
+                    side_effect=lambda value: Path(value) == alias,
+                ),
+            ):
+                self.assertIsNone(find_link_component(leaf))
 
     def test_doctor_without_docker_is_diagnostic(self):
         result = run_doctor(check_docker=False)

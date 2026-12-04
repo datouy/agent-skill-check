@@ -29,13 +29,13 @@ MAX_COPY_BYTES = 20 * 1024 * 1024
 def _docker_available() -> bool:
     try:
         result = subprocess.run(
-            ["docker", "version", "--format", "{{.Server.Version}}"],
+            ["docker", "info", "--format", "{{.OSType}}"],
             capture_output=True,
             text=True,
             timeout=10,
             check=False,
         )
-        return result.returncode == 0 and bool(result.stdout.strip())
+        return result.returncode == 0 and result.stdout.strip().lower() == "linux"
     except Exception:
         return False
 

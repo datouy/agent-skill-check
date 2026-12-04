@@ -24,12 +24,14 @@ Command:
 python -m unittest discover -s tests -v
 ```
 
-Observed result: 239 tests run, 236 passed, 3 skipped. The skipped cases create
+Observed result: 241 tests run, 238 passed, 3 skipped. The skipped cases create
 symbolic links, which this non-elevated Windows session is not permitted to do.
-The Docker daemon cases were executed rather than skipped.
+The Docker daemon cases were executed rather than skipped; automatic Docker
+coverage requires a Linux-container daemon and does not run against Windows
+containers.
 
 The same suite was also run with `py -3.11 -m unittest discover -s tests -q`:
-239 tests run, 236 passed, 3 skipped.
+241 tests run, 238 passed, 3 skipped.
 
 The suite includes:
 
@@ -64,7 +66,9 @@ The suite includes:
 - changed-only scan selection with NUL-delimited Git paths, including non-ASCII
   filenames and failure-closed handling for Git links or non-regular changed
   paths, repository path escapes, and Windows junction reparse points under
-  Python 3.11; inherited Git command options are removed and repository-configured
+  Python 3.11; system path aliases such as macOS `/var` do not appear as skill
+  links, and changed-scan paths are resolved before relative reporting;
+  inherited Git command options are removed and repository-configured
   `fsmonitor` commands are disabled;
 - non-overwriting initialization that can create new nested skill directories
   while rejecting link-like leaves or ancestors, including parent checks before
